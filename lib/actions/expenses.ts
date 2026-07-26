@@ -29,6 +29,7 @@ export async function createExpense(values: unknown) {
     payment_method: data.payment_method || null,
     responsible_user_id: data.responsible_user_id || user.id,
     notes: data.notes || null,
+    is_fixed: data.is_fixed,
   });
 
   if (error) return { error: error.message };

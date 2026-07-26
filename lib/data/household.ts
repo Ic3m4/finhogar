@@ -6,6 +6,13 @@ export interface HouseholdMemberSummary {
   role: string;
 }
 
+export interface HouseholdSummary {
+  id: string;
+  name: string;
+  currency_default: string;
+  invite_code: string | null;
+}
+
 export async function getCurrentHousehold() {
   const supabase = await createClient();
   const {
@@ -15,7 +22,7 @@ export async function getCurrentHousehold() {
   if (!user) {
     return {
       user: null,
-      household: null,
+      household: null as HouseholdSummary | null,
       householdId: null,
       members: [] as HouseholdMemberSummary[],
     };
@@ -23,14 +30,13 @@ export async function getCurrentHousehold() {
 
   const { data: membership } = await supabase
     .from("household_members")
-    .select("household_id, households(id, name, currency_default)")
+    .select("household_id, households(id, name, currency_default, invite_code)")
     .eq("user_id", user.id)
     .limit(1)
     .maybeSingle();
 
-  type HouseholdInfo = { id: string; name: string; currency_default: string };
   const membershipTyped = membership as unknown as
-    | { household_id: string; households: HouseholdInfo | HouseholdInfo[] | null }
+    | { household_id: string; households: HouseholdSummary | HouseholdSummary[] | null }
     | null;
   const household = membershipTyped
     ? Array.isArray(membershipTyped.households)

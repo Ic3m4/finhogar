@@ -10,6 +10,7 @@ import { createExpense } from "@/lib/actions/expenses";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,7 @@ export function ExpenseFormDialog({ categories }: { categories: CategoryOption[]
     defaultValues: {
       currency: "ARS",
       status: "pendiente",
+      is_fixed: false,
       expense_date: new Date().toISOString().slice(0, 10),
     },
   });
@@ -157,6 +159,19 @@ export function ExpenseFormDialog({ categories }: { categories: CategoryOption[]
               id="payment_method"
               placeholder="Débito, transferencia, tarjeta..."
               {...register("payment_method")}
+            />
+          </div>
+
+          <div className="flex items-center justify-between rounded-md border border-input px-3 py-2">
+            <div>
+              <Label htmlFor="is_fixed">Gasto fijo</Label>
+              <p className="text-xs text-muted-foreground">
+                Se repite todos los meses (ej: Internet, alquiler).
+              </p>
+            </div>
+            <Switch
+              id="is_fixed"
+              onCheckedChange={(checked) => setValue("is_fixed", checked)}
             />
           </div>
 

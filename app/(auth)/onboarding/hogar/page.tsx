@@ -62,6 +62,13 @@ export default async function OnboardingHogarPage({
           </form>
         </CardContent>
       </Card>
+
+      <p className="text-center text-sm text-muted-foreground">
+        ¿Tu pareja ya creó el hogar?{" "}
+        <a href="/onboarding/unirse" className="text-primary hover:underline">
+          Unite con un código de invitación
+        </a>
+      </p>
     </div>
   );
 }

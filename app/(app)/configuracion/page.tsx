@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { HouseholdSettingsForm } from "@/components/settings/household-settings-form";
 import { CategoryFormDialog } from "@/components/settings/category-form-dialog";
+import { CopyInviteCode } from "@/components/settings/copy-invite-code";
 import { getCurrentHousehold } from "@/lib/data/household";
 import { createClient } from "@/lib/supabase/server";
 
@@ -48,6 +49,22 @@ export default async function ConfiguracionPage() {
               currency_default: household.currency_default as "ARS" | "USD",
             }}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Compartir hogar</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Compartí este código con tu pareja para que se sume y vea los mismos gastos que vos.
+          </p>
+          {household.invite_code ? (
+            <CopyInviteCode code={household.invite_code} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Este hogar todavía no tiene código (se genera solo — recargá la página).
+            </p>
+          )}
         </CardContent>
       </Card>
 

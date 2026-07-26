@@ -29,9 +29,14 @@ export default async function DashboardPage() {
           Completá el alta de tu hogar para empezar a cargar gastos, servicios
           y objetivos compartidos.
         </p>
-        <Button asChild>
-          <Link href="/onboarding/hogar">Configurar mi hogar</Link>
-        </Button>
+        <div className="flex justify-center gap-2">
+          <Button asChild>
+            <Link href="/onboarding/hogar">Configurar mi hogar</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/onboarding/unirse">Unirme con un código</Link>
+          </Button>
+        </div>
       </div>
     );
   }

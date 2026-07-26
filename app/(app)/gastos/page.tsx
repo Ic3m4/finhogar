@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { Receipt } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { ExpenseFormDialog } from "@/components/expenses/expense-form-dialog";
 import { ExpenseRowActions } from "@/components/expenses/expense-row-actions";
 import { getCurrentHousehold } from "@/lib/data/household";
@@ -20,7 +22,12 @@ const STATUS_LABEL: Record<ExpenseStatus, string> = {
   vencido: "Vencido",
 };
 
-export default async function GastosPage() {
+export default async function GastosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tipo?: string }>;
+}) {
+  const { tipo } = await searchParams;
   const { householdId } = await getCurrentHousehold();
 
   if (!householdId) {
@@ -32,7 +39,7 @@ export default async function GastosPage() {
   const [{ data: expensesRaw }, { data: categories }] = await Promise.all([
     supabase
       .from("expenses")
-      .select("id, concept, amount, currency, status, due_date, expense_date, categories(name, icon)")
+      .select("id, concept, amount, currency, status, due_date, expense_date, is_fixed, categories(name, icon)")
       .eq("household_id", householdId)
       .order("expense_date", { ascending: false })
       .limit(100),
@@ -51,9 +58,14 @@ export default async function GastosPage() {
     status: string;
     due_date: string | null;
     expense_date: string;
+    is_fixed: boolean;
     categories: { name: string; icon: string | null } | null;
   };
-  const expenses = (expensesRaw ?? []) as unknown as ExpenseRow[];
+  const expenses = ((expensesRaw ?? []) as unknown as ExpenseRow[]).filter((e) => {
+    if (tipo === "fijo") return e.is_fixed;
+    if (tipo === "variable") return !e.is_fixed;
+    return true;
+  });
 
   return (
     <div className="max-w-5xl mx-auto space-y-4">
@@ -65,6 +77,18 @@ export default async function GastosPage() {
           </p>
         </div>
         <ExpenseFormDialog categories={categories ?? []} />
+      </div>
+
+      <div className="flex gap-2">
+        <Button variant={!tipo ? "secondary" : "ghost"} size="sm" asChild>
+          <Link href="/gastos">Todos</Link>
+        </Button>
+        <Button variant={tipo === "fijo" ? "secondary" : "ghost"} size="sm" asChild>
+          <Link href="/gastos?tipo=fijo">Fijos</Link>
+        </Button>
+        <Button variant={tipo === "variable" ? "secondary" : "ghost"} size="sm" asChild>
+          <Link href="/gastos?tipo=variable">Variables</Link>
+        </Button>
       </div>
 
       <Card className="overflow-hidden">
@@ -82,6 +106,7 @@ export default async function GastosPage() {
               <tr className="border-b border-border bg-muted/40 text-left text-muted-foreground">
                 <th className="px-4 py-2.5 font-medium">Concepto</th>
                 <th className="px-4 py-2.5 font-medium">Categoría</th>
+                <th className="px-4 py-2.5 font-medium">Tipo</th>
                 <th className="px-4 py-2.5 font-medium text-right">Monto</th>
                 <th className="px-4 py-2.5 font-medium">Estado</th>
                 <th className="px-4 py-2.5 font-medium text-right">Vence</th>
@@ -94,6 +119,11 @@ export default async function GastosPage() {
                   <td className="px-4 py-2.5">{expense.concept}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">
                     {expense.categories?.name ?? "Sin categoría"}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <Badge variant={expense.is_fixed ? "default" : "outline"}>
+                      {expense.is_fixed ? "Fijo" : "Variable"}
+                    </Badge>
                   </td>
                   <td className="px-4 py-2.5 text-right tabular-nums">
                     {formatCurrency(Number(expense.amount), expense.currency)}

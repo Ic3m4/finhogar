@@ -56,6 +56,34 @@ export async function createHousehold(formData: FormData) {
   redirect("/dashboard");
 }
 
+export async function joinHousehold(formData: FormData) {
+  const code = String(formData.get("code") ?? "").trim();
+  if (!code) {
+    redirect(`/onboarding/unirse?error=${encodeURIComponent("Ingresá el código de invitación")}`);
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) redirect("/login");
+
+  const displayName =
+    (user.user_metadata?.full_name as string | undefined) ?? user.email?.split("@")[0] ?? "Pareja";
+
+  const { error } = await supabase.rpc("join_household_by_invite_code", {
+    p_code: code,
+    p_display_name: displayName,
+  });
+
+  if (error) {
+    redirect(`/onboarding/unirse?error=${encodeURIComponent(error.message)}`);
+  }
+
+  redirect("/dashboard");
+}
+
 export async function updateHousehold(values: unknown) {
   const parsed = householdSchema.safeParse(values);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };

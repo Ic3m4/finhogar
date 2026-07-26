@@ -11,6 +11,7 @@ export const expenseSchema = z.object({
   payment_method: z.string().optional().or(z.literal("")),
   responsible_user_id: z.string().uuid().optional().or(z.literal("")),
   notes: z.string().optional().or(z.literal("")),
+  is_fixed: z.boolean().default(false),
 });
 
 export type ExpenseFormValues = z.infer<typeof expenseSchema>;
