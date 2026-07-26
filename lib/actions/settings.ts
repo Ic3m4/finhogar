@@ -24,21 +24,26 @@ export async function createHousehold(formData: FormData) {
 
   if (!user) redirect("/login");
 
-  const { data: household, error } = await supabase
-    .from("households")
-    .insert({ name: parsed.data.name, currency_default: parsed.data.currency_default })
-    .select("id")
-    .single();
+  // Generamos el id acá para no depender de un select() posterior al insert:
+  // ese select() dispara la política de lectura ("solo el hogar al que pertenezco"),
+  // que todavía no se cumple porque el usuario recién se suma como miembro después.
+  const householdId = crypto.randomUUID();
 
-  if (error || !household) {
-    redirect(`/onboarding/hogar?error=${encodeURIComponent(error?.message ?? "No se pudo crear el hogar")}`);
+  const { error } = await supabase.from("households").insert({
+    id: householdId,
+    name: parsed.data.name,
+    currency_default: parsed.data.currency_default,
+  });
+
+  if (error) {
+    redirect(`/onboarding/hogar?error=${encodeURIComponent(error.message)}`);
   }
 
   const displayName =
     (user.user_metadata?.full_name as string | undefined) ?? user.email?.split("@")[0] ?? "Admin";
 
   const { error: memberError } = await supabase.from("household_members").insert({
-    household_id: household!.id,
+    household_id: householdId,
     user_id: user.id,
     role: "administrador",
     display_name: displayName,
