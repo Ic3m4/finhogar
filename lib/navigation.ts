@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard,
+  TrendingUp,
   Receipt,
   Zap,
   CreditCard,
@@ -21,6 +22,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { title: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { title: "Ingresos", href: "/ingresos", icon: TrendingUp },
   { title: "Gastos mensuales", href: "/gastos", icon: Receipt },
   { title: "Servicios", href: "/servicios", icon: Zap },
   { title: "Tarjetas", href: "/tarjetas", icon: CreditCard },

@@ -22,7 +22,10 @@ export function HouseholdSettingsForm({
 
   async function onSubmit(values: HouseholdFormValues) {
     const result = await updateHousehold(values);
-    if (result?.error) return toast.error(result.error);
+    if (result?.error) {
+      toast.error(result.error);
+      return;
+    }
     toast.success("Datos del hogar actualizados");
   }
 

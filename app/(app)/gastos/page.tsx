@@ -102,6 +102,17 @@ export default async function GastosPage({
         <ExpenseFormDialog categories={categories ?? []} />
       </div>
 
+      {(tipo || categoria || estado || mes) && (
+        <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">
+            {expenses.length} gasto{expenses.length !== 1 ? "s" : ""} filtrado{expenses.length !== 1 ? "s" : ""}
+          </span>
+          <span className="text-base font-medium tabular-nums">
+            Total: {formatCurrency(expenses.reduce((s, e) => s + Number(e.amount), 0))}
+          </span>
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2 items-center">
         <div className="flex gap-1">
           <Button variant={!tipo ? "secondary" : "ghost"} size="sm" asChild>

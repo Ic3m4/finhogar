@@ -74,13 +74,18 @@ export function ServiceForm({
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor="billing_cycle">Ciclo de facturación</Label>
-          <Input id="billing_cycle" placeholder="mensual" {...register("billing_cycle")} />
+          <Label htmlFor="default_amount">Monto mensual habitual</Label>
+          <Input id="default_amount" type="number" step="0.01" placeholder="Opcional" {...register("default_amount")} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="due_day">Día de vencimiento</Label>
           <Input id="due_day" type="number" min={1} max={31} {...register("due_day")} />
         </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="billing_cycle">Ciclo de facturación</Label>
+        <Input id="billing_cycle" placeholder="mensual" {...register("billing_cycle")} />
       </div>
 
       <div className="flex items-center justify-between rounded-md border border-input px-3 py-2">

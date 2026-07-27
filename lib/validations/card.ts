@@ -13,6 +13,7 @@ export const installmentSchema = z.object({
   concept: z.string().min(2, "Ingresá un concepto"),
   total_amount: z.coerce.number().positive("El monto tiene que ser mayor a 0"),
   installments_total: z.coerce.number().int().min(1).default(1),
+  installments_paid: z.coerce.number().int().min(0).default(0),
   first_due_date: z.string().optional().or(z.literal("")),
   category_id: z.string().uuid().optional().or(z.literal("")),
 });

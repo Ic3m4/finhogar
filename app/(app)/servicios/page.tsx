@@ -14,7 +14,7 @@ export default async function ServiciosPage() {
   const [{ data }, { data: categories }] = await Promise.all([
     supabase
       .from("services")
-      .select("id, name, provider, due_day, active, category_id, categories(name)")
+      .select("id, name, provider, due_day, active, category_id, default_amount, categories(name)")
       .eq("household_id", householdId)
       .order("name"),
     supabase
@@ -31,6 +31,7 @@ export default async function ServiciosPage() {
     due_day: number | null;
     active: boolean;
     category_id: string | null;
+    default_amount: number | null;
     categories: { name: string } | null;
   };
   const services = ((data ?? []) as unknown as ServiceRaw[]).map((s) => ({
@@ -40,6 +41,7 @@ export default async function ServiciosPage() {
     due_day: s.due_day,
     active: s.active,
     category_id: s.category_id,
+    default_amount: s.default_amount,
     category_name: s.categories?.name ?? null,
   }));
 

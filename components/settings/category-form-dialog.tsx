@@ -34,7 +34,10 @@ export function CategoryFormDialog({ members }: { members: MemberOption[] }) {
 
   async function onSubmit(values: CategoryFormValues) {
     const result = await createCategory(values);
-    if (result?.error) return toast.error(result.error);
+    if (result?.error) {
+      toast.error(result.error);
+      return;
+    }
     toast.success("Categoría creada");
     reset();
     setOpen(false);

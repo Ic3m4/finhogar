@@ -24,7 +24,10 @@ export function GoalFormDialog() {
 
   async function onSubmit(values: GoalFormValues) {
     const result = await createSavingsGoal(values);
-    if (result?.error) return toast.error(result.error);
+    if (result?.error) {
+      toast.error(result.error);
+      return;
+    }
     toast.success("Objetivo creado");
     reset();
     setOpen(false);
@@ -105,7 +108,10 @@ export function EditGoalDialog({
 
   async function onSubmit(values: GoalFormValues) {
     const result = await updateSavingsGoal(goal.id, values);
-    if (result?.error) return toast.error(result.error);
+    if (result?.error) {
+      toast.error(result.error);
+      return;
+    }
     toast.success("Objetivo actualizado");
     onOpenChange(false);
   }
@@ -165,7 +171,10 @@ export function ContributionFormDialog({ goals }: { goals: { id: string; name: s
 
   async function onSubmit(values: ContributionFormValues) {
     const result = await addContribution(values);
-    if (result?.error) return toast.error(result.error);
+    if (result?.error) {
+      toast.error(result.error);
+      return;
+    }
     toast.success("Aporte registrado");
     reset();
     setOpen(false);

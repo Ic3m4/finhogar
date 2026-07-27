@@ -24,7 +24,10 @@ export function ProjectFormDialog() {
 
   async function onSubmit(values: ProjectFormValues) {
     const result = await createHomeProject(values);
-    if (result?.error) return toast.error(result.error);
+    if (result?.error) {
+      toast.error(result.error);
+      return;
+    }
     toast.success("Refacción agregada");
     reset();
     setOpen(false);

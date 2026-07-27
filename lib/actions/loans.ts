@@ -55,13 +55,43 @@ export async function createLoan(values: unknown) {
   return { success: true };
 }
 
-export async function registerLoanPayment(paymentId: string, fxRate?: number) {
+export async function updateLoan(loanId: string, values: unknown) {
+  const parsed = loanSchema.safeParse(values);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+
+  const supabase = await createClient();
+  const data = parsed.data;
+
+  const { error } = await supabase
+    .from("loans")
+    .update({
+      name: data.name,
+      principal_amount: data.principal_amount,
+      currency: data.currency,
+      interest_rate: data.interest_rate,
+      term_months: data.term_months,
+      start_date: data.start_date,
+    })
+    .eq("id", loanId);
+
+  if (error) return { error: error.message };
+  revalidatePath("/prestamos");
+  revalidatePath("/dashboard");
+  return { success: true };
+}
+
+export async function registerLoanPayment(
+  paymentId: string,
+  amountPaid: number,
+  fxRate?: number,
+) {
   const supabase = await createClient();
   const { error } = await supabase
     .from("loan_payments")
     .update({
       status: "pagado",
       paid_date: new Date().toISOString().slice(0, 10),
+      amount: amountPaid,
       fx_rate: fxRate ?? null,
     })
     .eq("id", paymentId);
