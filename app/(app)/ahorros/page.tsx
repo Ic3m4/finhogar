@@ -1,6 +1,9 @@
 import { PiggyBank } from "lucide-react";
+import Link from "next/link";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ContributionFormDialog } from "@/components/savings/savings-form-dialogs";
 import { getCurrentHousehold } from "@/lib/data/household";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency, formatDate, MONTHS_ES } from "@/lib/utils";
@@ -12,13 +15,13 @@ export default async function AhorrosPage() {
   const supabase = await createClient();
   const { data: goals } = await supabase
     .from("savings_goals")
-    .select("id, currency, savings_contributions(amount, contribution_date)")
+    .select("id, name, currency, savings_contributions(amount, contribution_date)")
     .eq("household_id", householdId);
 
   type Contribution = { amount: number; contribution_date: string };
-  const allContributions: Contribution[] = (goals ?? []).flatMap(
-    (g) => (g as unknown as { savings_contributions: Contribution[] }).savings_contributions ?? [],
-  );
+  type GoalRaw = { id: string; name: string; savings_contributions: Contribution[] };
+  const goalsTyped = (goals ?? []) as unknown as GoalRaw[];
+  const allContributions: Contribution[] = goalsTyped.flatMap((g) => g.savings_contributions ?? []);
 
   const year = new Date().getFullYear();
   const totalsByMonth = MONTHS_ES.map((month, idx) => {
@@ -37,11 +40,20 @@ export default async function AhorrosPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      <div>
-        <h1 className="text-lg font-medium">Ahorros {year}</h1>
-        <p className="text-sm text-muted-foreground">
-          Total ahorrado en el año: <span className="font-medium text-foreground">{formatCurrency(totalAnual)}</span>
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-lg font-medium">Ahorros {year}</h1>
+          <p className="text-sm text-muted-foreground">
+            Total ahorrado en el año: <span className="font-medium text-foreground">{formatCurrency(totalAnual)}</span>
+          </p>
+        </div>
+        {goalsTyped.length > 0 ? (
+          <ContributionFormDialog goals={goalsTyped.map((g) => ({ id: g.id, name: g.name }))} />
+        ) : (
+          <Button size="sm" asChild>
+            <Link href="/objetivos">Creá un objetivo primero</Link>
+          </Button>
+        )}
       </div>
 
       {allContributions.length === 0 ? (

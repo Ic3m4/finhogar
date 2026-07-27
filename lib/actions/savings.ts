@@ -28,6 +28,28 @@ export async function createSavingsGoal(values: unknown) {
   return { success: true };
 }
 
+export async function updateSavingsGoal(goalId: string, values: unknown) {
+  const parsed = goalSchema.safeParse(values);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("savings_goals")
+    .update({
+      name: parsed.data.name,
+      target_amount: parsed.data.target_amount,
+      target_date: parsed.data.target_date || null,
+      currency: parsed.data.currency,
+    })
+    .eq("id", goalId);
+
+  if (error) return { error: error.message };
+  revalidatePath("/objetivos");
+  revalidatePath("/ahorros");
+  revalidatePath("/dashboard");
+  return { success: true };
+}
+
 export async function addContribution(values: unknown) {
   const parsed = contributionSchema.safeParse(values);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };

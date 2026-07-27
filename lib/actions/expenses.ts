@@ -39,6 +39,40 @@ export async function createExpense(values: unknown) {
   return { success: true };
 }
 
+export async function updateExpense(expenseId: string, values: unknown) {
+  const parsed = expenseSchema.safeParse(values);
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Datos inválidos" };
+  }
+
+  const supabase = await createClient();
+  const data = parsed.data;
+
+  const { error } = await supabase
+    .from("expenses")
+    .update({
+      concept: data.concept,
+      amount: data.amount,
+      currency: data.currency,
+      category_id: data.category_id || null,
+      expense_date: data.expense_date,
+      due_date: data.due_date || null,
+      status: data.status,
+      payment_method: data.payment_method || null,
+      responsible_user_id: data.responsible_user_id || null,
+      notes: data.notes || null,
+      is_fixed: data.is_fixed,
+    })
+    .eq("id", expenseId);
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/gastos");
+  revalidatePath("/dashboard");
+  revalidatePath("/reportes");
+  return { success: true };
+}
+
 export async function markExpenseAsPaid(expenseId: string) {
   const supabase = await createClient();
   const { error } = await supabase
