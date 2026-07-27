@@ -28,7 +28,7 @@ export default async function GastosPage({
   searchParams: Promise<{ tipo?: string; categoria?: string; estado?: string; mes?: string }>;
 }) {
   const { tipo, categoria, estado, mes } = await searchParams;
-  const { householdId } = await getCurrentHousehold();
+  const { householdId, members } = await getCurrentHousehold();
 
   if (!householdId) {
     return <p className="text-sm text-muted-foreground">Configurá tu hogar primero.</p>;
@@ -40,7 +40,7 @@ export default async function GastosPage({
     supabase
       .from("expenses")
       .select(
-        "id, concept, amount, currency, status, due_date, expense_date, is_fixed, category_id, payment_method, notes, categories(name, icon)",
+        "id, concept, amount, currency, status, due_date, expense_date, is_fixed, category_id, payment_method, notes, responsible_user_id, categories(name, icon), expense_splits(user_id, percentage)",
       )
       .eq("household_id", householdId)
       .order("expense_date", { ascending: false })
@@ -52,6 +52,7 @@ export default async function GastosPage({
       .order("name"),
   ]);
 
+  type Split = { user_id: string; percentage: number };
   type ExpenseRow = {
     id: string;
     concept: string;
@@ -64,7 +65,9 @@ export default async function GastosPage({
     category_id: string | null;
     payment_method: string | null;
     notes: string | null;
+    responsible_user_id: string | null;
     categories: { name: string; icon: string | null } | null;
+    expense_splits: Split[];
   };
 
   const allExpenses = (expensesRaw ?? []) as unknown as ExpenseRow[];
@@ -90,8 +93,21 @@ export default async function GastosPage({
     return qs ? `/gastos?${qs}` : "/gastos";
   }
 
+  function memberName(userId: string | null) {
+    return members.find((m) => m.user_id === userId)?.display_name ?? "Sin asignar";
+  }
+
+  function responsableLabel(expense: ExpenseRow) {
+    if (expense.expense_splits.length === 2) {
+      return expense.expense_splits
+        .map((s) => `${memberName(s.user_id)} ${s.percentage}%`)
+        .join(" / ");
+    }
+    return memberName(expense.responsible_user_id);
+  }
+
   return (
-    <div className="max-w-5xl mx-auto space-y-4">
+    <div className="max-w-6xl mx-auto space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-medium">Gastos mensuales</h1>
@@ -99,7 +115,7 @@ export default async function GastosPage({
             Servicios, auto y gastos extraordinarios en un solo lugar.
           </p>
         </div>
-        <ExpenseFormDialog categories={categories ?? []} />
+        <ExpenseFormDialog categories={categories ?? []} members={members} />
       </div>
 
       {(tipo || categoria || estado || mes) && (
@@ -189,6 +205,7 @@ export default async function GastosPage({
                 <tr className="border-b border-border bg-muted/40 text-left text-muted-foreground">
                   <th className="px-4 py-2.5 font-medium">Concepto</th>
                   <th className="px-4 py-2.5 font-medium">Categoría</th>
+                  <th className="px-4 py-2.5 font-medium">Responsable</th>
                   <th className="px-4 py-2.5 font-medium">Tipo</th>
                   <th className="px-4 py-2.5 font-medium text-right">Monto</th>
                   <th className="px-4 py-2.5 font-medium">Estado</th>
@@ -203,6 +220,9 @@ export default async function GastosPage({
                     <td className="px-4 py-2.5">{expense.concept}</td>
                     <td className="px-4 py-2.5 text-muted-foreground">
                       {expense.categories?.name ?? "Sin categoría"}
+                    </td>
+                    <td className="px-4 py-2.5 text-muted-foreground whitespace-nowrap">
+                      {responsableLabel(expense)}
                     </td>
                     <td className="px-4 py-2.5">
                       <Badge variant={expense.is_fixed ? "default" : "outline"}>
@@ -224,7 +244,17 @@ export default async function GastosPage({
                       {expense.due_date ? formatDate(expense.due_date) : "-"}
                     </td>
                     <td className="px-4 py-2.5">
-                      <ExpenseRowActions expense={expense} categories={categories ?? []} />
+                      <ExpenseRowActions
+                        expense={{
+                          ...expense,
+                          is_split: expense.expense_splits.length === 2,
+                          split_percentage:
+                            expense.expense_splits.find((s) => s.user_id === expense.responsible_user_id)
+                              ?.percentage ?? 50,
+                        }}
+                        categories={categories ?? []}
+                        members={members}
+                      />
                     </td>
                   </tr>
                 ))}

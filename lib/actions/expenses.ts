@@ -5,6 +5,60 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentHousehold } from "@/lib/data/household";
 import { expenseSchema } from "@/lib/validations/expense";
 
+/**
+ * Crea/actualiza las filas de expense_splits de un gasto según el modo de
+ * reparto elegido en el formulario. Si is_split está activo, divide el
+ * monto entre el responsable elegido y el otro miembro del hogar según el
+ * porcentaje indicado. Si no, borra cualquier split previo (el gasto queda
+ * 100% a cargo del responsable).
+ */
+async function syncExpenseSplits(
+  expenseId: string,
+  amount: number,
+  responsibleUserId: string | null,
+  isSplit: boolean,
+  splitPercentage: number,
+) {
+  const supabase = await createClient();
+
+  await supabase.from("expense_splits").delete().eq("expense_id", expenseId);
+
+  if (!isSplit || !responsibleUserId) return { error: null };
+
+  const { householdId } = await getCurrentHousehold();
+  if (!householdId) return { error: null };
+
+  const { data: members } = await supabase
+    .from("household_members")
+    .select("user_id")
+    .eq("household_id", householdId);
+
+  const otherMember = (members ?? []).find((m) => m.user_id !== responsibleUserId);
+  if (!otherMember) return { error: null };
+
+  const pctA = splitPercentage;
+  const pctB = 100 - splitPercentage;
+
+  const { error } = await supabase.from("expense_splits").insert([
+    {
+      expense_id: expenseId,
+      user_id: responsibleUserId,
+      percentage: pctA,
+      amount: Math.round(amount * (pctA / 100) * 100) / 100,
+      settled: false,
+    },
+    {
+      expense_id: expenseId,
+      user_id: otherMember.user_id,
+      percentage: pctB,
+      amount: Math.round(amount * (pctB / 100) * 100) / 100,
+      settled: false,
+    },
+  ]);
+
+  return { error: error?.message ?? null };
+}
+
 export async function createExpense(values: unknown) {
   const parsed = expenseSchema.safeParse(values);
   if (!parsed.success) {
@@ -16,23 +70,30 @@ export async function createExpense(values: unknown) {
 
   const supabase = await createClient();
   const data = parsed.data;
+  const responsibleUserId = data.responsible_user_id || user.id;
 
-  const { error } = await supabase.from("expenses").insert({
-    household_id: householdId,
-    concept: data.concept,
-    amount: data.amount,
-    currency: data.currency,
-    category_id: data.category_id || null,
-    expense_date: data.expense_date,
-    due_date: data.due_date || null,
-    status: data.status,
-    payment_method: data.payment_method || null,
-    responsible_user_id: data.responsible_user_id || user.id,
-    notes: data.notes || null,
-    is_fixed: data.is_fixed,
-  });
+  const { data: expense, error } = await supabase
+    .from("expenses")
+    .insert({
+      household_id: householdId,
+      concept: data.concept,
+      amount: data.amount,
+      currency: data.currency,
+      category_id: data.category_id || null,
+      expense_date: data.expense_date,
+      due_date: data.due_date || null,
+      status: data.status,
+      payment_method: data.payment_method || null,
+      responsible_user_id: responsibleUserId,
+      notes: data.notes || null,
+      is_fixed: data.is_fixed,
+    })
+    .select("id")
+    .single();
 
   if (error) return { error: error.message };
+
+  await syncExpenseSplits(expense.id, data.amount, responsibleUserId, data.is_split, data.split_percentage);
 
   revalidatePath("/gastos");
   revalidatePath("/dashboard");
@@ -47,6 +108,7 @@ export async function updateExpense(expenseId: string, values: unknown) {
 
   const supabase = await createClient();
   const data = parsed.data;
+  const responsibleUserId = data.responsible_user_id || null;
 
   const { error } = await supabase
     .from("expenses")
@@ -59,13 +121,15 @@ export async function updateExpense(expenseId: string, values: unknown) {
       due_date: data.due_date || null,
       status: data.status,
       payment_method: data.payment_method || null,
-      responsible_user_id: data.responsible_user_id || null,
+      responsible_user_id: responsibleUserId,
       notes: data.notes || null,
       is_fixed: data.is_fixed,
     })
     .eq("id", expenseId);
 
   if (error) return { error: error.message };
+
+  await syncExpenseSplits(expenseId, data.amount, responsibleUserId, data.is_split, data.split_percentage);
 
   revalidatePath("/gastos");
   revalidatePath("/dashboard");

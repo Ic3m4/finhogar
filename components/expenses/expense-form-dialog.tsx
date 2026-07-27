@@ -20,7 +20,18 @@ interface CategoryOption {
   name: string;
 }
 
-export function ExpenseFormDialog({ categories }: { categories: CategoryOption[] }) {
+interface MemberOption {
+  user_id: string;
+  display_name: string | null;
+}
+
+export function ExpenseFormDialog({
+  categories,
+  members,
+}: {
+  categories: CategoryOption[];
+  members: MemberOption[];
+}) {
   const [open, setOpen] = React.useState(false);
 
   async function handleSubmit(values: ExpenseFormValues) {
@@ -44,7 +55,7 @@ export function ExpenseFormDialog({ categories }: { categories: CategoryOption[]
         <DialogHeader>
           <DialogTitle>Nuevo gasto</DialogTitle>
         </DialogHeader>
-        <ExpenseForm categories={categories} defaultValues={{}} onSubmit={handleSubmit} />
+        <ExpenseForm categories={categories} members={members} defaultValues={{}} onSubmit={handleSubmit} />
       </DialogContent>
     </Dialog>
   );

@@ -12,6 +12,8 @@ export const expenseSchema = z.object({
   responsible_user_id: z.string().uuid().optional().or(z.literal("")),
   notes: z.string().optional().or(z.literal("")),
   is_fixed: z.boolean().default(false),
+  is_split: z.boolean().default(false),
+  split_percentage: z.coerce.number().min(0).max(100).default(50),
 });
 
 export type ExpenseFormValues = z.infer<typeof expenseSchema>;

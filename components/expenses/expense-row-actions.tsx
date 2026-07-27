@@ -18,12 +18,19 @@ interface CategoryOption {
   name: string;
 }
 
+interface MemberOption {
+  user_id: string;
+  display_name: string | null;
+}
+
 export function ExpenseRowActions({
   expense,
   categories,
+  members,
 }: {
   expense: EditableExpense;
   categories: CategoryOption[];
+  members: MemberOption[];
 }) {
   const [editOpen, setEditOpen] = React.useState(false);
 
@@ -62,6 +69,7 @@ export function ExpenseRowActions({
       <EditExpenseDialog
         expense={expense}
         categories={categories}
+        members={members}
         open={editOpen}
         onOpenChange={setEditOpen}
       />

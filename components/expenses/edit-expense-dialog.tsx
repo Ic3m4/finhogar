@@ -16,6 +16,11 @@ interface CategoryOption {
   name: string;
 }
 
+interface MemberOption {
+  user_id: string;
+  display_name: string | null;
+}
+
 export interface EditableExpense {
   id: string;
   concept: string;
@@ -28,16 +33,21 @@ export interface EditableExpense {
   payment_method: string | null;
   notes: string | null;
   is_fixed: boolean;
+  responsible_user_id: string | null;
+  is_split: boolean;
+  split_percentage: number;
 }
 
 export function EditExpenseDialog({
   expense,
   categories,
+  members,
   open,
   onOpenChange,
 }: {
   expense: EditableExpense;
   categories: CategoryOption[];
+  members: MemberOption[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -59,6 +69,7 @@ export function EditExpenseDialog({
         </DialogHeader>
         <ExpenseForm
           categories={categories}
+          members={members}
           defaultValues={{
             concept: expense.concept,
             amount: expense.amount,
@@ -70,6 +81,9 @@ export function EditExpenseDialog({
             payment_method: expense.payment_method ?? "",
             notes: expense.notes ?? "",
             is_fixed: expense.is_fixed,
+            responsible_user_id: expense.responsible_user_id ?? "",
+            is_split: expense.is_split,
+            split_percentage: expense.split_percentage,
           }}
           onSubmit={handleSubmit}
           submitLabel="Guardar cambios"

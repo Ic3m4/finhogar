@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { expenseSchema, type ExpenseFormValues } from "@/lib/validations/expense";
@@ -21,13 +22,20 @@ interface CategoryOption {
   name: string;
 }
 
+interface MemberOption {
+  user_id: string;
+  display_name: string | null;
+}
+
 export function ExpenseForm({
   categories,
+  members,
   defaultValues,
   onSubmit,
   submitLabel = "Guardar gasto",
 }: {
   categories: CategoryOption[];
+  members: MemberOption[];
   defaultValues: Partial<ExpenseFormValues>;
   onSubmit: (values: ExpenseFormValues) => Promise<void>;
   submitLabel?: string;
@@ -36,6 +44,7 @@ export function ExpenseForm({
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema) as never,
@@ -43,10 +52,19 @@ export function ExpenseForm({
       currency: "ARS",
       status: "pendiente",
       is_fixed: false,
+      is_split: false,
+      split_percentage: 50,
       expense_date: new Date().toISOString().slice(0, 10),
       ...defaultValues,
     },
   });
+
+  const responsibleId = watch("responsible_user_id");
+  const isSplit = watch("is_split");
+  const splitPct = watch("split_percentage") ?? 50;
+  const otherMember = members.find((m) => m.user_id !== responsibleId);
+  const responsibleName =
+    members.find((m) => m.user_id === responsibleId)?.display_name ?? "responsable";
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -140,6 +158,62 @@ export function ExpenseForm({
           {...register("payment_method")}
         />
       </div>
+
+      {members.length > 0 && (
+        <div className="space-y-1.5">
+          <Label>Responsable</Label>
+          <Select
+            defaultValue={defaultValues.responsible_user_id || undefined}
+            onValueChange={(v) => setValue("responsible_user_id", v)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="¿Quién lo paga?" />
+            </SelectTrigger>
+            <SelectContent>
+              {members.map((m) => (
+                <SelectItem key={m.user_id} value={m.user_id}>
+                  {m.display_name ?? "Miembro"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {members.length >= 2 && (
+        <div className="rounded-md border border-input px-3 py-2 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <Label htmlFor="is_split">Dividir entre los dos</Label>
+              <p className="text-xs text-muted-foreground">
+                Reparte automáticamente este gasto por porcentaje.
+              </p>
+            </div>
+            <Switch
+              id="is_split"
+              defaultChecked={defaultValues.is_split ?? false}
+              onCheckedChange={(checked) => setValue("is_split", checked)}
+            />
+          </div>
+          {isSplit && (
+            <div className="space-y-1.5">
+              <Label htmlFor="split_percentage">
+                % para {responsibleName}
+              </Label>
+              <Input
+                id="split_percentage"
+                type="number"
+                min={0}
+                max={100}
+                {...register("split_percentage")}
+              />
+              <p className="text-xs text-muted-foreground">
+                {otherMember?.display_name ?? "El otro miembro"} paga el resto ({100 - splitPct}%).
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="flex items-center justify-between rounded-md border border-input px-3 py-2">
         <div>
