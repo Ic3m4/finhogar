@@ -137,11 +137,25 @@ export async function updateExpense(expenseId: string, values: unknown) {
   return { success: true };
 }
 
-export async function markExpenseAsPaid(expenseId: string) {
+export async function markExpenseAsPaid(expenseId: string, paidFrom?: "conjunta" | "individual") {
   const supabase = await createClient();
   const { error } = await supabase
     .from("expenses")
-    .update({ status: "pagado" })
+    .update({ status: "pagado", paid_from: paidFrom ?? null })
+    .eq("id", expenseId);
+
+  if (error) return { error: error.message };
+
+  revalidatePath("/gastos");
+  revalidatePath("/dashboard");
+  return { success: true };
+}
+
+export async function markExpenseAsPending(expenseId: string) {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("expenses")
+    .update({ status: "pendiente", paid_from: null })
     .eq("id", expenseId);
 
   if (error) return { error: error.message };

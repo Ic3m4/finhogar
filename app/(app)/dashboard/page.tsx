@@ -15,6 +15,7 @@ import { MetricCard } from "@/components/dashboard/metric-card";
 import { AreaTrendChart } from "@/components/dashboard/area-trend-chart";
 import { BalanceRing } from "@/components/dashboard/balance-ring";
 import { MonthStatusList, type MonthStatusItem } from "@/components/dashboard/month-status-list";
+import { MonthlyGrid, type GridCell } from "@/components/dashboard/monthly-grid";
 import { ExpensesByPerson, type PersonExpenseSummary } from "@/components/dashboard/expenses-by-person";
 import { CashflowProjection } from "@/components/dashboard/cashflow-projection";
 import { computeCashflowProjection } from "@/lib/data/projection";
@@ -55,6 +56,7 @@ export default async function DashboardPage() {
     { data: monthExpensesRaw },
     { data: prevExpensesRaw },
     { data: yearExpensesRaw },
+    { data: yearFixedExpensesRaw },
     { data: incomesRaw },
     { data: prevIncomesRaw },
     { data: contributionsRaw },
@@ -77,6 +79,9 @@ export default async function DashboardPage() {
       .eq("household_id", householdId).gte("expense_date", prevMonthStart).lte("expense_date", prevMonthEnd),
     supabase.from("expenses").select("amount, expense_date")
       .eq("household_id", householdId).gte("expense_date", yearStart).lte("expense_date", monthEnd),
+    supabase.from("expenses").select("id, concept, amount, status, expense_date, due_date, paid_from")
+      .eq("household_id", householdId).eq("is_fixed", true)
+      .gte("expense_date", yearStart).lte("expense_date", `${now.getFullYear()}-12-31`),
     supabase.from("incomes").select("amount")
       .eq("household_id", householdId).gte("income_date", monthStart).lte("income_date", monthEnd),
     supabase.from("incomes").select("amount")
@@ -135,6 +140,39 @@ export default async function DashboardPage() {
       .reduce((s, e) => s + Number(e.amount), 0);
     return { month: m.slice(0, 3), total };
   });
+
+  // ---- Planilla mensual (estilo Excel): meses x servicio fijo ----
+  type FixedExpenseRow = {
+    id: string; concept: string; amount: number; status: "pendiente" | "pagado" | "vencido";
+    expense_date: string; due_date: string | null; paid_from: "conjunta" | "individual" | null;
+  };
+  const yearFixedExpenses = (yearFixedExpensesRaw ?? []) as FixedExpenseRow[];
+
+  const gridConcepts = services.length > 0
+    ? services.map((s) => s.name)
+    : Array.from(new Set(yearFixedExpenses.map((e) => e.concept)));
+
+  const gridMonths = MONTHS_ES;
+  const gridCells: (GridCell | null)[][] = gridMonths.map((_, mIdx) =>
+    gridConcepts.map((concept) => {
+      const match = yearFixedExpenses.find(
+        (e) =>
+          e.concept.toLowerCase() === concept.toLowerCase() &&
+          new Date(e.expense_date).getMonth() === mIdx,
+      );
+      if (!match) return null;
+      const isPastDue = match.status !== "pagado" && match.due_date && match.due_date < todayIso;
+      return {
+        expenseId: match.id,
+        amount: Number(match.amount),
+        status: isPastDue ? "vencido" : match.status,
+        paidFrom: match.paid_from,
+      };
+    }),
+  );
+  const gridMonthTotals = gridCells.map((row) =>
+    row.reduce((s, c) => s + (c?.amount ?? 0), 0),
+  );
 
   // ---- Estado de gastos del mes ----
   function memberName(userId: string | null) {
@@ -273,6 +311,29 @@ export default async function DashboardPage() {
           <CardContent><BalanceRing ingresos={totalIngresos} gastos={totalGastos} /></CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Planilla mensual {now.getFullYear()}</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Tocá un monto para marcarlo como pagado y elegir de qué cuenta salió.
+          </p>
+        </CardHeader>
+        <CardContent>
+          {gridConcepts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Todavía no tenés servicios fijos cargados. Agregalos en la sección Servicios.
+            </p>
+          ) : (
+            <MonthlyGrid
+              concepts={gridConcepts}
+              months={gridMonths}
+              cells={gridCells}
+              monthTotals={gridMonthTotals}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader><CardTitle>Estado de gastos del mes</CardTitle></CardHeader>

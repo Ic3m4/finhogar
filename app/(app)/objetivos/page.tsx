@@ -13,7 +13,7 @@ export default async function ObjetivosPage() {
   const supabase = await createClient();
   const { data } = await supabase
     .from("savings_goals")
-    .select("id, name, target_amount, target_date, currency, savings_contributions(amount)")
+    .select("id, name, target_amount, target_date, currency, bank_account, savings_contributions(amount)")
     .eq("household_id", householdId)
     .order("name");
 
@@ -23,6 +23,7 @@ export default async function ObjetivosPage() {
     target_amount: number;
     target_date: string | null;
     currency: string;
+    bank_account: string | null;
     savings_contributions: { amount: number }[];
   };
   const goals = (data ?? []) as unknown as GoalRow[];
@@ -57,6 +58,7 @@ export default async function ObjetivosPage() {
                   target_amount: goal.target_amount,
                   target_date: goal.target_date,
                   currency: goal.currency,
+                  bank_account: goal.bank_account,
                 }}
                 total={total}
               />

@@ -19,6 +19,7 @@ export async function createSavingsGoal(values: unknown) {
     target_amount: parsed.data.target_amount,
     target_date: parsed.data.target_date || null,
     currency: parsed.data.currency,
+    bank_account: parsed.data.bank_account || null,
   });
 
   if (error) return { error: error.message };
@@ -40,6 +41,7 @@ export async function updateSavingsGoal(goalId: string, values: unknown) {
       target_amount: parsed.data.target_amount,
       target_date: parsed.data.target_date || null,
       currency: parsed.data.currency,
+      bank_account: parsed.data.bank_account || null,
     })
     .eq("id", goalId);
 

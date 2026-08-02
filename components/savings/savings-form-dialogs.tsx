@@ -67,6 +67,11 @@ export function GoalFormDialog() {
             <Label htmlFor="target_date">Fecha objetivo</Label>
             <Input id="target_date" type="date" {...register("target_date")} />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="bank_account">Cuenta bancaria</Label>
+            <Input id="bank_account" placeholder="Ej: Caja de ahorro Galicia, Mercado Pago..." {...register("bank_account")} />
+            <p className="text-xs text-muted-foreground">Dónde está guardado este ahorro (opcional).</p>
+          </div>
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? "Guardando..." : "Crear objetivo"}
@@ -84,6 +89,7 @@ export interface EditableGoal {
   target_amount: number;
   target_date: string | null;
   currency: string;
+  bank_account: string | null;
 }
 
 export function EditGoalDialog({
@@ -103,6 +109,7 @@ export function EditGoalDialog({
         target_amount: goal.target_amount,
         target_date: goal.target_date ?? "",
         currency: goal.currency as "ARS" | "USD",
+        bank_account: goal.bank_account ?? "",
       },
     });
 
@@ -149,6 +156,10 @@ export function EditGoalDialog({
           <div className="space-y-1.5">
             <Label htmlFor="edit-target_date">Fecha objetivo</Label>
             <Input id="edit-target_date" type="date" {...register("target_date")} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-bank_account">Cuenta bancaria</Label>
+            <Input id="edit-bank_account" placeholder="Ej: Caja de ahorro Galicia, Mercado Pago..." {...register("bank_account")} />
           </div>
           <DialogFooter>
             <Button type="submit" disabled={isSubmitting}>

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Pencil } from "lucide-react";
+import { Pencil, Landmark } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -32,6 +32,11 @@ export function GoalCard({ goal, total }: { goal: EditableGoal; total: number })
           {formatCurrency(total, goal.currency)} / {formatCurrency(goal.target_amount, goal.currency)}
         </span>
       </div>
+      {goal.bank_account && (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Landmark className="h-3 w-3" /> {goal.bank_account}
+        </p>
+      )}
 
       <EditGoalDialog goal={goal} open={open} onOpenChange={setOpen} />
     </Card>
