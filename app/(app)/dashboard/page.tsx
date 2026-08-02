@@ -12,7 +12,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { MetricCard } from "@/components/dashboard/metric-card";
-import { AreaTrendChart } from "@/components/dashboard/area-trend-chart";
 import { BalanceRing } from "@/components/dashboard/balance-ring";
 import { MonthStatusList, type MonthStatusItem } from "@/components/dashboard/month-status-list";
 import { MonthlyGrid, type GridCell } from "@/components/dashboard/monthly-grid";
@@ -44,18 +43,18 @@ export default async function DashboardPage() {
 
   const supabase = await createClient();
   const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonthIdx = now.getMonth();
   const todayIso = now.toISOString().slice(0, 10);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
-  const prevMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 10);
-  const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0).toISOString().slice(0, 10);
-  const yearStart = new Date(now.getFullYear(), 0, 1).toISOString().slice(0, 10);
+  const monthStart = new Date(currentYear, currentMonthIdx, 1).toISOString().slice(0, 10);
+  const monthEnd = new Date(currentYear, currentMonthIdx + 1, 0).toISOString().slice(0, 10);
+  const prevMonthStart = new Date(currentYear, currentMonthIdx - 1, 1).toISOString().slice(0, 10);
+  const prevMonthEnd = new Date(currentYear, currentMonthIdx, 0).toISOString().slice(0, 10);
   const tomorrowIso = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   const [
     { data: monthExpensesRaw },
     { data: prevExpensesRaw },
-    { data: yearExpensesRaw },
     { data: yearFixedExpensesRaw },
     { data: incomesRaw },
     { data: prevIncomesRaw },
@@ -69,7 +68,7 @@ export default async function DashboardPage() {
     supabase
       .from("expenses")
       .select(
-        "id, concept, amount, currency, status, due_date, expense_date, is_fixed, category_id, payment_method, notes, responsible_user_id, categories(name), expense_splits(user_id, percentage)",
+        "id, concept, amount, currency, status, due_date, expense_date, is_fixed, category_id, payment_method, notes, responsible_user_id, service_id, categories(name), expense_splits(user_id, percentage)",
       )
       .eq("household_id", householdId)
       .or(
@@ -77,11 +76,9 @@ export default async function DashboardPage() {
       ),
     supabase.from("expenses").select("amount")
       .eq("household_id", householdId).gte("expense_date", prevMonthStart).lte("expense_date", prevMonthEnd),
-    supabase.from("expenses").select("amount, expense_date")
-      .eq("household_id", householdId).gte("expense_date", yearStart).lte("expense_date", monthEnd),
-    supabase.from("expenses").select("id, concept, amount, status, expense_date, due_date, paid_from")
-      .eq("household_id", householdId).eq("is_fixed", true)
-      .gte("expense_date", yearStart).lte("expense_date", `${now.getFullYear()}-12-31`),
+    supabase.from("expenses").select("id, service_id, concept, amount, status, expense_date, due_date, paid_from, responsible_user_id")
+      .eq("household_id", householdId).eq("is_fixed", true).not("service_id", "is", null)
+      .gte("expense_date", `${currentYear}-01-01`).lte("expense_date", `${currentYear}-12-31`),
     supabase.from("incomes").select("amount")
       .eq("household_id", householdId).gte("income_date", monthStart).lte("income_date", monthEnd),
     supabase.from("incomes").select("amount")
@@ -92,8 +89,8 @@ export default async function DashboardPage() {
     supabase.from("cards").select("id, name").eq("household_id", householdId),
     supabase.from("loans").select("id, name, currency, loan_payments(amount, status, due_date)")
       .eq("household_id", householdId),
-    supabase.from("services").select("id, name, due_day, active")
-      .eq("household_id", householdId).eq("active", true),
+    supabase.from("services").select("id, name, due_day, active, default_amount")
+      .eq("household_id", householdId).eq("active", true).order("name"),
     supabase.from("categories").select("id, name").eq("household_id", householdId),
     computeCashflowProjection(householdId),
   ]);
@@ -102,79 +99,103 @@ export default async function DashboardPage() {
   type ExpenseRow = {
     id: string; concept: string; amount: number; currency: string; status: "pendiente" | "pagado" | "vencido";
     due_date: string | null; expense_date: string; is_fixed: boolean; category_id: string | null;
-    payment_method: string | null; notes: string | null; responsible_user_id: string | null;
+    payment_method: string | null; notes: string | null; responsible_user_id: string | null; service_id: string | null;
     categories: { name: string } | null; expense_splits: Split[];
   };
   type LoanPayment = { amount: number | null; status: string; due_date: string | null };
   type LoanRow = { id: string; name: string; currency: string; loan_payments: LoanPayment[] };
-  type ServiceRow = { id: string; name: string; due_day: number | null; active: boolean };
+  type ServiceRow = { id: string; name: string; due_day: number | null; active: boolean; default_amount: number | null };
   type CardRow = { id: string; name: string };
+  type FixedExpenseRow = {
+    id: string; service_id: string; concept: string; amount: number; status: "pendiente" | "pagado" | "vencido";
+    expense_date: string; due_date: string | null; paid_from: "conjunta" | "individual" | null;
+    responsible_user_id: string | null;
+  };
 
-  const monthExpenses = (monthExpensesRaw ?? []) as unknown as ExpenseRow[];
+  const monthExpensesAll = (monthExpensesRaw ?? []) as unknown as ExpenseRow[];
   const prevExpenses = (prevExpensesRaw ?? []) as { amount: number }[];
-  const yearExpenses = (yearExpensesRaw ?? []) as { amount: number; expense_date: string }[];
   const incomes = (incomesRaw ?? []) as { amount: number }[];
   const prevIncomes = (prevIncomesRaw ?? []) as { amount: number }[];
   const contributions = (contributionsRaw ?? []) as { amount: number }[];
   const cards = (cardsRaw ?? []) as CardRow[];
   const loans = (loansRaw ?? []) as unknown as LoanRow[];
   const services = (servicesRaw ?? []) as ServiceRow[];
+  const yearFixedExpenses = (yearFixedExpensesRaw ?? []) as FixedExpenseRow[];
 
-  const totalGastos = monthExpenses.reduce((s, e) => s + Number(e.amount), 0);
+  // Gastos "variables" del mes = los que no vienen de un servicio (no fijos / sin service_id)
+  const monthVariableExpenses = monthExpensesAll.filter((e) => !e.service_id);
+
+  // ---- Planilla mensual: 12 meses x cada servicio activo ----
+  const gridServiceIds = services.map((s) => s.id);
+  const gridConcepts = services.map((s) => s.name);
+  const gridMonths = MONTHS_ES;
+
+  const gridCells: (GridCell | null)[][] = gridMonths.map((_, mIdx) =>
+    services.map((service) => {
+      const match = yearFixedExpenses.find(
+        (e) => e.service_id === service.id && new Date(e.expense_date).getMonth() === mIdx,
+      );
+      if (match) {
+        const isVencido = match.status !== "pagado" && !!match.due_date && match.due_date < todayIso;
+        return {
+          amount: Number(match.amount),
+          status: match.status === "pagado" ? "pagado" : "pendiente",
+          paidFrom: match.paid_from,
+          responsibleUserId: match.responsible_user_id,
+          isVencido,
+        };
+      }
+      // "Fantasma": todavía no se cargó este mes, pero mostramos el monto habitual del servicio
+      if (service.default_amount) {
+        return {
+          amount: Number(service.default_amount),
+          status: "pendiente",
+          paidFrom: null,
+          responsibleUserId: null,
+          isVencido: false,
+        };
+      }
+      return { amount: null, status: "pendiente", paidFrom: null, responsibleUserId: null, isVencido: false };
+    }),
+  );
+  const gridMonthTotals = gridCells.map((row) => row.reduce((s, c) => s + (c?.amount ?? 0), 0));
+
+  // ---- KPIs del mes actual: combina lo cargado + lo "fantasma" de servicios sin marcar ----
+  const fixedThisMonthCells = gridCells[currentMonthIdx] ?? [];
+  const totalFijosMes = fixedThisMonthCells.reduce((s, c) => s + (c?.amount ?? 0), 0);
+  const totalVariablesMes = monthVariableExpenses.reduce((s, e) => s + Number(e.amount), 0);
+  const totalGastos = totalFijosMes + totalVariablesMes;
+
   const totalGastosPrev = prevExpenses.reduce((s, e) => s + Number(e.amount), 0);
   const totalIngresos = incomes.reduce((s, i) => s + Number(i.amount), 0);
   const totalIngresosPrev = prevIncomes.reduce((s, i) => s + Number(i.amount), 0);
   const totalAhorro = contributions.reduce((s, c) => s + Number(c.amount), 0);
-  const pendientes = monthExpenses.filter((e) => e.status !== "pagado").length;
+
+  const pendientesFijos = fixedThisMonthCells.filter((c) => c && c.status !== "pagado" && c.amount).length;
+  const pendientesVariables = monthVariableExpenses.filter((e) => e.status !== "pagado").length;
+  const pendientes = pendientesFijos + pendientesVariables;
 
   const deltaGastos = totalGastosPrev > 0 ? ((totalGastos - totalGastosPrev) / totalGastosPrev) * 100 : null;
   const deltaIngresos = totalIngresosPrev > 0 ? ((totalIngresos - totalIngresosPrev) / totalIngresosPrev) * 100 : null;
   const pctComprometido = totalIngresos > 0 ? (totalGastos / totalIngresos) * 100 : null;
 
-  const proximoVencimiento = monthExpenses
+  // Próximo vencimiento: variables con due_date + fijos (reales o fantasma) según due_day del servicio
+  const vencimientosFijos = services
+    .filter((s) => s.due_day)
+    .map((s) => {
+      let due = new Date(currentYear, currentMonthIdx, s.due_day!);
+      if (due < now) due = new Date(currentYear, currentMonthIdx + 1, s.due_day!);
+      const cell = gridCells[due.getMonth()]?.[services.findIndex((x) => x.id === s.id)];
+      if (cell?.status === "pagado") return null;
+      return due.toISOString().slice(0, 10);
+    })
+    .filter((d): d is string => !!d);
+  const vencimientosVariables = monthVariableExpenses
     .filter((e) => e.status !== "pagado" && e.due_date)
-    .sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? ""))[0];
+    .map((e) => e.due_date!);
+  const proximoVencimiento = [...vencimientosFijos, ...vencimientosVariables].sort()[0];
 
-  const monthlyTrend = MONTHS_ES.slice(0, now.getMonth() + 1).map((m, idx) => {
-    const total = yearExpenses.filter((e) => new Date(e.expense_date).getMonth() === idx)
-      .reduce((s, e) => s + Number(e.amount), 0);
-    return { month: m.slice(0, 3), total };
-  });
-
-  // ---- Planilla mensual (estilo Excel): meses x servicio fijo ----
-  type FixedExpenseRow = {
-    id: string; concept: string; amount: number; status: "pendiente" | "pagado" | "vencido";
-    expense_date: string; due_date: string | null; paid_from: "conjunta" | "individual" | null;
-  };
-  const yearFixedExpenses = (yearFixedExpensesRaw ?? []) as FixedExpenseRow[];
-
-  const gridConcepts = services.length > 0
-    ? services.map((s) => s.name)
-    : Array.from(new Set(yearFixedExpenses.map((e) => e.concept)));
-
-  const gridMonths = MONTHS_ES;
-  const gridCells: (GridCell | null)[][] = gridMonths.map((_, mIdx) =>
-    gridConcepts.map((concept) => {
-      const match = yearFixedExpenses.find(
-        (e) =>
-          e.concept.toLowerCase() === concept.toLowerCase() &&
-          new Date(e.expense_date).getMonth() === mIdx,
-      );
-      if (!match) return null;
-      const isPastDue = match.status !== "pagado" && match.due_date && match.due_date < todayIso;
-      return {
-        expenseId: match.id,
-        amount: Number(match.amount),
-        status: isPastDue ? "vencido" : match.status,
-        paidFrom: match.paid_from,
-      };
-    }),
-  );
-  const gridMonthTotals = gridCells.map((row) =>
-    row.reduce((s, c) => s + (c?.amount ?? 0), 0),
-  );
-
-  // ---- Estado de gastos del mes ----
+  // ---- Estado de gastos variables del mes ----
   function memberName(userId: string | null) {
     return members.find((m) => m.user_id === userId)?.display_name ?? "Sin asignar";
   }
@@ -191,14 +212,10 @@ export default async function DashboardPage() {
     return "pendiente";
   }
   const STATUS_LABELS: Record<MonthStatusItem["displayStatus"], string> = {
-    pagado: "Pagado",
-    vencido: "Vencido",
-    vence_pronto: "Vence pronto",
-    pendiente: "Pendiente",
-    no_corresponde: "No corresponde este mes",
+    pagado: "Pagado", vencido: "Vencido", vence_pronto: "Vence pronto",
+    pendiente: "Pendiente", no_corresponde: "No corresponde este mes",
   };
-
-  const expenseItems: MonthStatusItem[] = monthExpenses
+  const variableItems: MonthStatusItem[] = monthVariableExpenses
     .sort((a, b) => (a.due_date ?? a.expense_date).localeCompare(b.due_date ?? b.expense_date))
     .map((e) => ({
       kind: "expense",
@@ -211,44 +228,30 @@ export default async function DashboardPage() {
       displayStatus: displayStatus(e),
       statusLabel: STATUS_LABELS[displayStatus(e)],
       expense: {
-        id: e.id,
-        concept: e.concept,
-        amount: Number(e.amount),
-        currency: e.currency,
-        category_id: e.category_id,
-        expense_date: e.expense_date,
-        due_date: e.due_date,
-        status: e.status,
-        payment_method: e.payment_method,
-        notes: e.notes,
-        is_fixed: e.is_fixed,
-        responsible_user_id: e.responsible_user_id,
-        is_split: e.expense_splits.length === 2,
-        split_percentage:
-          e.expense_splits.find((s) => s.user_id === e.responsible_user_id)?.percentage ?? 50,
+        id: e.id, concept: e.concept, amount: Number(e.amount), currency: e.currency,
+        category_id: e.category_id, expense_date: e.expense_date, due_date: e.due_date,
+        status: e.status, payment_method: e.payment_method, notes: e.notes, is_fixed: e.is_fixed,
+        responsible_user_id: e.responsible_user_id, is_split: e.expense_splits.length === 2,
+        split_percentage: e.expense_splits.find((s) => s.user_id === e.responsible_user_id)?.percentage ?? 50,
       },
     }));
 
-  const expenseConceptsLower = new Set(monthExpenses.map((e) => e.concept.toLowerCase()));
-  const grayServiceItems: MonthStatusItem[] = services
-    .filter((s) => !expenseConceptsLower.has(s.name.toLowerCase()))
-    .map((s) => ({
-      kind: "service",
-      id: `service-${s.id}`,
-      concept: s.name,
-      amount: null,
-      currency: "ARS",
-      due_date: null,
-      responsable: "-",
-      displayStatus: "no_corresponde",
-      statusLabel: STATUS_LABELS.no_corresponde,
-    }));
-
-  const monthStatusItems = [...expenseItems, ...grayServiceItems];
-
-  // ---- Gastos por persona ----
+  // ---- Gastos por persona: solo lo marcado como INDIVIDUAL en la planilla + gastos variables con responsable ----
   const personTotals = new Map<string, { total: number; concepts: string[] }>();
-  monthExpenses.forEach((e) => {
+  let totalConjunto = 0;
+
+  fixedThisMonthCells.forEach((cell, idx) => {
+    if (!cell || !cell.amount) return;
+    if (cell.paidFrom === "individual" && cell.responsibleUserId) {
+      const entry = personTotals.get(cell.responsibleUserId) ?? { total: 0, concepts: [] };
+      entry.total += cell.amount;
+      entry.concepts.push(services[idx]?.name ?? "Gasto fijo");
+      personTotals.set(cell.responsibleUserId, entry);
+    } else if (cell.paidFrom === "conjunta") {
+      totalConjunto += cell.amount;
+    }
+  });
+  monthVariableExpenses.forEach((e) => {
     if (e.expense_splits.length === 2) {
       e.expense_splits.forEach((s) => {
         const entry = personTotals.get(s.user_id) ?? { total: 0, concepts: [] };
@@ -288,7 +291,7 @@ export default async function DashboardPage() {
         <MetricCard label="Gastos pendientes" value={String(pendientes)} icon={AlertCircle} tone={pendientes > 0 ? "warning" : "default"} />
         <MetricCard
           label="Próximo vencimiento"
-          value={proximoVencimiento?.due_date ? formatDate(proximoVencimiento.due_date) : "Sin pendientes"}
+          value={proximoVencimiento ? formatDate(proximoVencimiento) : "Sin pendientes"}
           icon={CalendarClock}
         />
         <MetricCard
@@ -298,25 +301,19 @@ export default async function DashboardPage() {
           tone={pctComprometido != null && pctComprometido > 80 ? "warning" : "default"}
         />
         <MetricCard label="Ahorro generado" value={formatCurrency(totalAhorro)} icon={PiggyBank} tone="success" />
-        <MetricCard label="Gastos del mes cargados" value={String(monthExpenses.length)} icon={ListChecks} />
-      </div>
-
-      <div className="grid md:grid-cols-3 gap-4">
-        <Card className="md:col-span-2">
-          <CardHeader><CardTitle>Evolución de gastos {now.getFullYear()}</CardTitle></CardHeader>
-          <CardContent><AreaTrendChart data={monthlyTrend} /></CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>Balance del mes</CardTitle></CardHeader>
-          <CardContent><BalanceRing ingresos={totalIngresos} gastos={totalGastos} /></CardContent>
-        </Card>
+        <MetricCard label="Gastos del mes cargados" value={String(monthExpensesAll.length)} icon={ListChecks} />
       </div>
 
       <Card>
+        <CardHeader><CardTitle>Balance del mes</CardTitle></CardHeader>
+        <CardContent><BalanceRing ingresos={totalIngresos} gastos={totalGastos} /></CardContent>
+      </Card>
+
+      <Card>
         <CardHeader>
-          <CardTitle>Planilla mensual {now.getFullYear()}</CardTitle>
+          <CardTitle>Planilla mensual {currentYear}</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Tocá un monto para marcarlo como pagado y elegir de qué cuenta salió.
+            Tocá cualquier celda (tenga o no monto) para cargarla como pagada — conjunta o individual — o dejarla pendiente.
           </p>
         </CardHeader>
         <CardContent>
@@ -326,27 +323,32 @@ export default async function DashboardPage() {
             </p>
           ) : (
             <MonthlyGrid
+              serviceIds={gridServiceIds}
               concepts={gridConcepts}
               months={gridMonths}
+              year={currentYear}
               cells={gridCells}
               monthTotals={gridMonthTotals}
+              members={members}
             />
           )}
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Estado de gastos del mes</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Otros gastos del mes (variables)</CardTitle></CardHeader>
         <CardContent>
-          {monthStatusItems.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Todavía no hay gastos ni servicios cargados este mes.</p>
+          {variableItems.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No hay gastos variables cargados este mes (supermercado, extras, etc.).
+            </p>
           ) : (
-            <MonthStatusList items={monthStatusItems} categories={categories ?? []} members={members} />
+            <MonthStatusList items={variableItems} categories={categories ?? []} members={members} />
           )}
         </CardContent>
       </Card>
 
-      <ExpensesByPerson people={people} />
+      <ExpensesByPerson people={people} sharedTotal={totalConjunto} />
 
       <CashflowProjection horizons={projection} />
 

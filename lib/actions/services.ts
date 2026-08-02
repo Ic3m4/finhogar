@@ -90,6 +90,7 @@ export async function generateServiceExpenses(serviceId: string, values: unknown
     const isoDate = date.toISOString().slice(0, 10);
     return {
       household_id: householdId,
+      service_id: serviceId,
       category_id: service.category_id,
       concept: service.name,
       amount: parsed.data.amount,
